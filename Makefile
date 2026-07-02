@@ -206,8 +206,8 @@ ifdef STACK
 	@printf "$(GREEN)✓ $(STACK) stack stopped$(NC)\n"
 else
 	@printf "$(RED)⚠ No STACK given — this stops EVERYTHING including core$(NC)\n"
-	@printf "$(RED)  (Tailscale + Caddy go down: ALL remote access is lost until$(NC)\n"
-	@printf "$(RED)  someone runs 'make up' at the physical console).$(NC)\n"
+	@printf "$(RED)  (Caddy goes down: ALL proxied services are unreachable until 'make up'.$(NC)\n"
+	@printf "$(RED)  SSH still works — Tailscale is a host service, not in this stack.)$(NC)\n"
 ifndef FORCE
 	@printf "Type 'all' to confirm: "; read ans; \
 	if [ "$$ans" != "all" ]; then \

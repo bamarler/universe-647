@@ -6,11 +6,11 @@ Reference for the architecture diagram. Every line in the diagram represents a c
 
 ## How Traffic Flows In and Out
 
-**Inbound (internet → server): BLOCKED.** The server has no open ports on the public internet. No port forwarding, no public IP binding. The only way in is through Tailscale's encrypted WireGuard tunnel, which requires Device Approval + Tailnet Lock. DNS records point to Tailscale IPs (100.x.x.x), which are unroutable from the public internet.
+**Inbound (internet → server): BLOCKED.** The server has no open ports on the public internet. No port forwarding, no public IP binding. The only way in is through Tailscale's encrypted WireGuard tunnel, which requires Device Approval (Tailnet Lock is currently off — see REMOTE-ACCESS.md). DNS records point to Tailscale IPs (100.x.x.x), which are unroutable from the public internet.
 
 **Outbound (server → internet): ALLOWED** on non-`internal` Docker networks. Containers make direct HTTPS requests through the host's normal internet connection (home router NAT). This is how LiteLLM calls Gemini/Anthropic APIs, n8n polls Gmail, CrowdSec syncs IP reputation, and restic uploads to Cloudflare R2. These requests do NOT route through Caddy or Tailscale — they go straight out via the host network.
 
-**LAN (WiFi devices → server): MOSTLY BLOCKED.** Only three containers bind ports to the host: Caddy (`127.0.0.1:443` — localhost only, reachable via Tailscale but not LAN), AdGuard Home (`0.0.0.0:53` — must be LAN-reachable for DNS), and Tailscale (`network_mode: host`). All other containers have no published ports and are unreachable from the LAN even by port scanning.
+**LAN (WiFi devices → server): MOSTLY BLOCKED.** Only two containers bind ports to the host: Caddy (`127.0.0.1:443` — localhost only, reachable via Tailscale but not LAN) and AdGuard Home (`0.0.0.0:53` — must be LAN-reachable for DNS). Tailscale runs as a host systemd service (`network_mode: host` container retired after the 2026-06-11 lockout). All other containers have no published ports and are unreachable from the LAN even by port scanning.
 
 ---
 

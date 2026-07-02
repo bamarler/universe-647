@@ -7,6 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Self-hosted AI-powered personal OS on an HP EliteDesk 800 G6 Mini (i7-10700T, 16GB RAM, dual NVMe).
 29 containers across 6 active stacks (core, data, sophon, tomoko, storage, red-coast).
 The `voice` and `smarthome` stacks are scaffolded (`.gitkeep` only) but not yet deployed.
+Tailscale runs as a host systemd service (moved off Docker after the 2026-06-11 lockout), not counted among the containers.
 The second brain is **Sophon** (Go backend) + **Tomoko** (Svelte PWA frontend), with the
 **Bifrost** gateway routing LLM calls. (The legacy Open WebUI + mcpo layer has been retired.)
 
@@ -75,7 +76,7 @@ Read `agent-docs/` BEFORE starting any task. These are gitignored AI context doc
 
 **Security**: Three independent layers — (1) Tailscale + Device Approval (Tailnet Lock OFF — see docs/REMOTE-ACCESS.md), (2) Authelia + mandatory WebAuthn FIDO2, (3) Application-level authorization. CrowdSec for intrusion detection. Docker Socket Proxy (Tecnativa) — no container ever mounts `/var/run/docker.sock` directly.
 
-**Port binding rule**: Only Caddy (`0.0.0.0:443` + `:80`), AdGuard Home (`0.0.0.0:53`), and Tailscale (`network_mode: host`) bind to the host. All other containers have no `ports:` directive. ⚠️ **Known deviation**: the intended posture was Caddy bound to `127.0.0.1:443` (reachable only via Tailscale's host interface), but it currently binds `0.0.0.0` — to revisit (restrict to `127.0.0.1` or formally accept).
+**Port binding rule**: Only Caddy (`0.0.0.0:443` + `:80`) and AdGuard Home (`0.0.0.0:53`) bind to the host. Tailscale runs as a host systemd service (not a container — see docs/REMOTE-ACCESS.md). All other containers have no `ports:` directive. ⚠️ **Known deviation**: the intended posture was Caddy bound to `127.0.0.1:443` (reachable only via Tailscale's host interface), but it currently binds `0.0.0.0` — to revisit (restrict to `127.0.0.1` or formally accept).
 
 ## Docker Compose Conventions
 
@@ -92,7 +93,7 @@ Read `agent-docs/` BEFORE starting any task. These are gitignored AI context doc
 
 | Network | Internal | Purpose |
 |---------|----------|---------|
-| proxy_net | no | Caddy + Tailscale ingress |
+| proxy_net | no | Caddy ingress (Tailscale is a host service, not on this network) |
 | auth_net | yes | Caddy ↔ Authelia |
 | db_net | yes | PostgreSQL connections |
 | app_net | yes | Caddy ↔ app backends (Baïkal, Ntfy, Homepage, Nextcloud, Sophon, Tomoko, red-coast UIs) |

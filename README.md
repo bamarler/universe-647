@@ -63,7 +63,7 @@ make backup
 
 | Phase | Stack | Containers | What It Unlocks |
 |:-----:|-------|:----------:|-----------------|
-| 2 | `core` | 13 | Reverse proxy, VPN, SSO + 2FA, monitoring, DNS blocking, intrusion detection, UPS shutdown, backups |
+| 2 | `core` | 13 | Reverse proxy, SSO + 2FA, monitoring, DNS blocking, intrusion detection, UPS shutdown, backups (VPN is a host service, not a container) |
 | 3 | `data` | 3 | CalDAV/CardDAV (Baïkal), workflow automation (n8n), push notifications (Ntfy) |
 | 4 | `sophon` | 3 | Second-brain backend (Sophon), cloud-LLM routing (Bifrost), dormant local LLM (Ollama) |
 | 4 | `tomoko` | 1 | Svelte PWA frontend for the second brain |
@@ -72,7 +72,7 @@ make backup
 | 7 | `smarthome` | *(planned)* | Zigbee device control, smart-home automations — not yet deployed |
 | 8 | `red-coast` | 7 | Movie/TV streaming: Jellyfin + Radarr/Sonarr/Prowlarr + qBittorrent behind a VPN |
 
-**29 containers across 6 active stacks (core, data, sophon, tomoko, storage, red-coast). `voice` + `smarthome` are scaffolded for later.**
+**29 containers across 6 active stacks (core, data, sophon, tomoko, storage, red-coast). `voice` + `smarthome` are scaffolded for later.** Tailscale runs as a host systemd service, not counted as a container.
 
 Start each phase with `make up STACK=<name>` once the previous phase is stable.
 
@@ -95,11 +95,7 @@ Run `make help` for the full list. Most-used commands:
 | `make trivy-scan` | Scan images for vulnerabilities |
 | `make revoke-device DEVICE=...` | Emergency: revoke a stolen device |
 
-> **Restarting core over SSH:** The core stack includes Tailscale, so `make restart STACK=core` will kill your SSH connection mid-restart, leaving containers in a broken state. Use `nohup` to detach the process from your terminal:
-> ```bash
-> nohup make restart STACK=core &
-> ```
-> Reconnect after ~30 seconds. Output is saved to `~/nohup.out`.
+> **Restarting core over SSH:** Safe now. Tailscale runs as a host systemd service (not in the core stack), so `make restart STACK=core` no longer touches your remote-access path — no `nohup` dance required. This was mandatory before the host-tailscaled cutover; see [docs/REMOTE-ACCESS.md](docs/REMOTE-ACCESS.md) for the history.
 
 ## Repository Structure
 
@@ -108,7 +104,7 @@ universe-647/
 ├── Makefile                    # All management commands
 ├── .sops.yaml                  # SOPS encryption rules
 ├── stacks/
-│   ├── core/                   # Phase 2: Caddy, Tailscale, PostgreSQL, Authelia, etc.
+│   ├── core/                   # Phase 2: Caddy, PostgreSQL, Authelia, monitoring, etc.
 │   ├── data/                   # Phase 3: Baïkal, n8n, Ntfy
 │   ├── sophon/                 # Phase 4: Sophon (Go backend), Bifrost gateway, Ollama (dormant)
 │   ├── tomoko/                 # Phase 4: Svelte PWA frontend for the second brain

@@ -1,5 +1,6 @@
 # Universe 647 — Phase 2: Core Infrastructure
 # 11 containers + migrate utility + 9 networks (shared across all stacks)
+# (Tailscale runs as a host systemd service, not a container — see below.)
 
 services:
 
@@ -44,36 +45,12 @@ services:
     pids_limit: 128
 
   # ==========================================================================
-  # Tailscale — WireGuard mesh VPN
-  # Only way into the network. Device Approval required (Tailnet Lock is OFF).
-  # ⚠ DEPRECATED: migrating to host-level tailscaled so Docker/compose can
-  # never sever remote access again (see docs/REMOTE-ACCESS.md, layer 1).
-  # Remove this service only AFTER the host cutover is verified.
+  # Tailscale — now a HOST-level systemd service, no longer a container.
+  # Moved off Docker so a compose operation can never sever remote access
+  # again (the 2026-06-11 lockout). See docs/REMOTE-ACCESS.md, layer 1.
+  #   Manage on the host: sudo tailscale status | up | set
+  #   State: /var/lib/tailscale (host) — was /srv/u647/tailscale (container)
   # ==========================================================================
-  tailscale:
-    image: tailscale/tailscale:v1.94.2
-    container_name: tailscale
-    restart: unless-stopped
-    network_mode: host
-    security_opt: [no-new-privileges:true]
-    cap_drop: [ALL]
-    cap_add:
-      - NET_ADMIN
-      - NET_RAW
-      - CHOWN
-      - DAC_OVERRIDE
-      - FOWNER
-    environment:
-      TS_STATE_DIR: /var/lib/tailscale
-      TS_AUTHKEY: ${TS_AUTHKEY}
-      TS_HOSTNAME: ${TS_HOSTNAME}
-      TS_EXTRA_ARGS: --advertise-tags=tag:server
-    volumes:
-      - /srv/u647/tailscale:/var/lib/tailscale
-      - /dev/net/tun:/dev/net/tun
-    mem_limit: 64m
-    cpus: "0.5"
-    pids_limit: 64
 
   # ==========================================================================
   # PostgreSQL — Shared relational database
