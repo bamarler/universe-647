@@ -21,7 +21,7 @@ Before cloning this repo, you need:
 | UPS | Connected via USB | Graceful shutdown on power loss |
 | 2x FIDO2 security keys (NFC) | Keychain + safe | WebAuthn 2FA for all services |
 | Cloudflare account | cloudflare.com | DNS, HTTPS certificates, R2 backup storage |
-| Tailscale account | tailscale.com | Mesh VPN, Device Approval, Tailnet Lock |
+| Tailscale account | tailscale.com | Mesh VPN, Device Approval (Tailnet Lock available; currently off) |
 | 1Password (or equivalent) | — | Stores age private key, restic password, API keys |
 | Google Cloud Podcast API | cloud.google.com | Optional: audio morning briefings |
 
@@ -62,14 +62,14 @@ make backup
 
 | Phase | Stack | Containers | What It Unlocks |
 |:-----:|-------|:----------:|-----------------|
-| 2 | `core` | 10 | Reverse proxy, VPN, SSO + 2FA, monitoring, DNS blocking, intrusion detection, UPS shutdown, backups |
+| 2 | `core` | 9 | Reverse proxy, SSO + 2FA, monitoring, DNS blocking, intrusion detection, UPS shutdown, backups (VPN is a host service, not a container) |
 | 3 | `data` | 5 | CRM, contacts sync, task management, workflow automation, push notifications |
 | 4 | `sophon` | 4 | Local LLM, cloud LLM routing, chat interface, MCP tool gateway, morning briefings |
 | 5 | `storage` | 2 | Self-hosted files, semantic search, Obsidian sync |
 | 6 | `voice` | 2 | Server-side speech-to-text and text-to-speech |
 | 7 | `smarthome` | 3 | Zigbee device control, smart home automations via AI |
 
-**19 containers for MVP (Phases 2–4). 25 total across all phases.**
+**18 containers for MVP (Phases 2–4). 24 total across all phases.** Tailscale runs as a host systemd service, not counted as a container.
 
 Start each phase with `make up STACK=<name>` once the previous phase is stable.
 
@@ -92,11 +92,7 @@ Run `make help` for the full list. Most-used commands:
 | `make trivy-scan` | Scan images for vulnerabilities |
 | `make revoke-device DEVICE=...` | Emergency: revoke a stolen device |
 
-> **Restarting core over SSH:** The core stack includes Tailscale, so `make restart STACK=core` will kill your SSH connection mid-restart, leaving containers in a broken state. Use `nohup` to detach the process from your terminal:
-> ```bash
-> nohup make restart STACK=core &
-> ```
-> Reconnect after ~30 seconds. Output is saved to `~/nohup.out`.
+> **Restarting core over SSH:** Safe now. Tailscale runs as a host systemd service (not in the core stack), so `make restart STACK=core` no longer touches your remote-access path — no `nohup` dance required. This was mandatory before the host-tailscaled cutover; see [docs/REMOTE-ACCESS.md](docs/REMOTE-ACCESS.md) for the history.
 
 ## Repository Structure
 
@@ -105,7 +101,7 @@ universe-647/
 ├── Makefile                    # All management commands
 ├── .sops.yaml                  # SOPS encryption rules
 ├── stacks/
-│   ├── core/                   # Phase 2: Caddy, Tailscale, PostgreSQL, Authelia, etc.
+│   ├── core/                   # Phase 2: Caddy, PostgreSQL, Authelia, monitoring, etc.
 │   ├── data/                   # Phase 3: Monica, Baïkal, n8n, Vikunja, Ntfy
 │   ├── sophon/                 # Phase 4: Ollama (dormant), LiteLLM, Open WebUI, mcpo
 │   ├── storage/                # Phase 5: Nextcloud + Redis
@@ -136,7 +132,7 @@ universe-647/
 
 Three independent layers — compromising any single layer is insufficient for access:
 
-1. **Tailscale + Tailnet Lock + Device Approval** — Services are invisible to the public internet. New devices require admin approval and cryptographic signing before any traffic flows.
+1. **Tailscale + Device Approval** — Services are invisible to the public internet. New devices require admin approval before any traffic flows. (Tailnet Lock is available but currently off — see [docs/REMOTE-ACCESS.md](docs/REMOTE-ACCESS.md) for the rationale.)
 2. **Authelia + Mandatory WebAuthn** — Every request requires password + physical FIDO2 security key. Phishing-resistant by design.
 3. **Application-Level Authorization** — Per-model MCP tool assignment in Open WebUI controls which tools each model can use. Docker containers run with dropped capabilities, read-only filesystems, and resource limits.
 

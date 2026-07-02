@@ -5,7 +5,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## What This Is
 
 Self-hosted AI-powered personal OS on an HP EliteDesk 800 G6 Mini (i7-10700T, 16GB RAM, dual NVMe).
-25 containers across 6 stacks (core, data, sophon, storage, voice, smarthome) deployed in 7 phases.
+24 containers across 6 stacks (core, data, sophon, storage, voice, smarthome) deployed in 7 phases.
+Tailscale runs as a host systemd service (moved off Docker after the 2026-06-11 lockout), not counted among the containers.
 The unified AI agent is **Sophon** — Open WebUI connected to all services via mcpo proxy and native MCP.
 
 ## Shell Rules
@@ -73,7 +74,7 @@ Read `agent-docs/` BEFORE starting any task. These are gitignored AI context doc
 
 **Security**: Three independent layers — (1) Tailscale + Device Approval (Tailnet Lock OFF — see docs/REMOTE-ACCESS.md), (2) Authelia + mandatory WebAuthn FIDO2, (3) Application-level authorization. CrowdSec for intrusion detection. Docker Socket Proxy (Tecnativa) — no container ever mounts `/var/run/docker.sock` directly.
 
-**Port binding rule**: Only Caddy (`127.0.0.1:443`), AdGuard Home (`0.0.0.0:53`), and Tailscale (`network_mode: host`) bind to the host. All other containers have no `ports:` directive.
+**Port binding rule**: Only Caddy (`127.0.0.1:443`) and AdGuard Home (`0.0.0.0:53`) bind to the host. Tailscale runs as a host systemd service (not a container — see docs/REMOTE-ACCESS.md). All other containers have no `ports:` directive.
 
 ## Docker Compose Conventions
 
@@ -90,7 +91,7 @@ Read `agent-docs/` BEFORE starting any task. These are gitignored AI context doc
 
 | Network | Internal | Purpose |
 |---------|----------|---------|
-| proxy_net | no | Caddy + Tailscale ingress |
+| proxy_net | no | Caddy ingress (Tailscale is a host service, not on this network) |
 | auth_net | yes | Caddy ↔ Authelia |
 | db_net | yes | PostgreSQL connections |
 | app_net | yes | Caddy ↔ app backends (Monica, Baïkal, Vikunja, Ntfy, Homepage, Nextcloud, HA) |
