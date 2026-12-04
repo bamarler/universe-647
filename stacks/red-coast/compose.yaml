@@ -1,32 +1,53 @@
 # ==============================================================================
 # Universe 647 — red-coast (movie/TV streaming)
 #
-# Jellyseerr (browse/request) -> Radarr/Sonarr (acquire) -> Prowlarr (indexers)
-# -> qBittorrent (download, tunneled through Gluetun/NordVPN) -> hardlinked into
-# the library -> Jellyfin (watch). Letterboxd sync via a Jellyfin plugin.
+# Seerr (browse/request) -> Radarr/Sonarr (acquire) -> Prowlarr (indexers)
+# -> qBittorrent (download, tunneled through Gluetun) -> hardlinked into the
+# library -> Jellyfin (watch). Letterboxd sync via a Jellyfin plugin.
 #
 # Networks: app_net (Caddy ingress + inter-service, internal) and media_net
-# (outbound to trackers/metadata).
+# (outbound to trackers/metadata; also the ONLY network gluetun joins).
 #
-# GLUETUN GOTCHA: qBittorrent runs inside Gluetun's network namespace
-# (network_mode: service:gluetun), so it has no networks/ports of its own and is
-# reached as `gluetun:8080` — from Caddy AND Radarr/Sonarr's download client.
+# VPN DESIGN (verified 2026-12-04 with a sandboxed gluetun, see git log):
+# - qbittorrent + flaresolverr run inside gluetun's network namespace
+#   (network_mode: service:gluetun). Gluetun's firewall drops all non-tunnel
+#   egress (IP, HTTPS and DNS), including while the tunnel is down.
+# - Gluetun accepts ingress from EVERY docker subnet it is attached to, so it
+#   is deliberately kept OFF app_net: otherwise every internal-only app_net
+#   container (nextcloud, sophon, ...) could use its HTTP proxy / flaresolverr
+#   to reach the internet. Only media_net members (red-coast + Caddy) reach it.
+# - Prowlarr's indexer traffic goes through gluetun's HTTP proxy (gluetun:8888)
+#   and FlareSolverr (gluetun:8191) — both under one Prowlarr tag, "vpn".
+# - If gluetun's container is recreated/restarted, the namespace members lose
+#   all networking (fail-closed) until they restart too. `restart: true` below
+#   handles compose-driven restarts; Radarr/Sonarr health alerts -> ntfy catch
+#   the rest.
+#
+# Provider switch (e.g. NordVPN -> ProtonVPN for port forwarding) is .env-only;
+# see .env.example.
 # ==============================================================================
+
+x-namespace-member: &vpn-member
+  network_mode: "service:gluetun"  # all traffic egresses through the VPN
+  depends_on:
+    gluetun:
+      condition: service_healthy  # no start race with gluetun's firewall
+      restart: true               # rejoin the namespace when gluetun restarts
 
 services:
   # --- Watch UI + hardware transcode -----------------------------------------
   jellyfin:
-    image: lscr.io/linuxserver/jellyfin:10.11.11
+    image: lscr.io/linuxserver/jellyfin:12.4ubu2604-ls62
     container_name: jellyfin
     restart: unless-stopped
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
     cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]  # LSIO init -> PUID 1000
-    # ponytail: LSIO/s6 images fight read_only:true — omitted (matches monica)
+    # LSIO/s6 images fight read_only:true — omitted
     devices:
       - /dev/dri:/dev/dri  # Intel QuickSync (UHD 630) HW transcode
     group_add:
-      - "${RENDER_GID:-989}"  # host render GID — verify: getent group render
+      - "${RENDER_GID:-993}"  # host render GID — verify: getent group render
     environment:
       PUID: "1000"
       PGID: "1000"
@@ -37,14 +58,15 @@ services:
     networks:
       - app_net    # Caddy ingress
       - media_net  # TMDb/artwork metadata outbound
-    mem_limit: 1g
+    mem_limit: 2g  # 1g OOM'd on a 4K software encode (subtitle burn-in / codec fallback path)
     cpus: "2.0"
     pids_limit: 512  # ffmpeg spawns helpers during transcode
 
-  # --- Browse-all-of-TMDb + Request button -----------------------------------
-  jellyseerr:
-    image: fallenbagel/jellyseerr:2.7.3
-    container_name: jellyseerr
+  # --- Browse-all-of-TMDb + Request button (successor of Jellyseerr) ---------
+  seerr:
+    image: seerr/seerr:v3.5.2
+    container_name: seerr
+    init: true
     restart: unless-stopped
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
@@ -52,17 +74,23 @@ services:
       TZ: ${TZ}
       LOG_LEVEL: info
     volumes:
-      - /mnt/data/jellyseerr:/app/config
+      - /mnt/data/seerr:/app/config  # must be owned by 1000:1000 (image runs as node)
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:5055/api/v1/settings/public || exit 1"]
+      start_period: 20s
+      timeout: 3s
+      interval: 15s
+      retries: 3
     networks:
       - app_net    # Caddy + reach jellyfin/radarr/sonarr
       - media_net  # TMDb discovery outbound
-    mem_limit: 256m
+    mem_limit: 512m
     cpus: "0.5"
     pids_limit: 128
 
   # --- Movie acquisition ------------------------------------------------------
   radarr:
-    image: lscr.io/linuxserver/radarr:6.2.1
+    image: lscr.io/linuxserver/radarr:7.0.3
     container_name: radarr
     restart: unless-stopped
     security_opt: [no-new-privileges:true]
@@ -76,15 +104,15 @@ services:
       - /mnt/data/radarr:/config
       - /mnt/data/media:/media  # whole tree so downloads/ -> movies/ hardlink
     networks:
-      - app_net    # Caddy + reach prowlarr/gluetun(qbit)
-      - media_net  # TMDb metadata outbound
+      - app_net    # Caddy + prowlarr + ntfy
+      - media_net  # TMDb metadata outbound + qbittorrent at gluetun:8080
     mem_limit: 256m
     cpus: "0.5"
     pids_limit: 256
 
   # --- TV acquisition ---------------------------------------------------------
   sonarr:
-    image: lscr.io/linuxserver/sonarr:4.0.17
+    image: lscr.io/linuxserver/sonarr:4.0.20
     container_name: sonarr
     restart: unless-stopped
     security_opt: [no-new-privileges:true]
@@ -106,7 +134,7 @@ services:
 
   # --- Indexer/tracker manager ------------------------------------------------
   prowlarr:
-    image: lscr.io/linuxserver/prowlarr:2.4.0
+    image: lscr.io/linuxserver/prowlarr:3.1.0
     container_name: prowlarr
     restart: unless-stopped
     security_opt: [no-new-privileges:true]
@@ -120,53 +148,66 @@ services:
       - /mnt/data/prowlarr:/config
     networks:
       - app_net    # Caddy + sync to radarr/sonarr
-      - media_net  # reach public trackers
-    mem_limit: 128m
+      - media_net  # indexer traffic via gluetun:8888 / gluetun:8191
+    mem_limit: 256m
     cpus: "0.5"
     pids_limit: 128
 
-  # --- VPN tunnel + kill switch (NordVPN WireGuard) ---------------------------
+  # --- VPN tunnel + kill switch (WireGuard) -----------------------------------
   gluetun:
-    # Gluetun ships no semver releases — digest-pinned like mcpo (see CLAUDE.md)
-    image: qmcgaw/gluetun:latest@sha256:0e999c910d8077458ffbd869acfd9faa2a49decbca02afec6370277854587b3e
+    # Semver tag for readability + digest for immutability.
+    image: qmcgaw/gluetun:v3.41.3@sha256:fa19cc76b2af13d57a8d3dc3066f2ada061b1c761b8aecf989b3877c0486e027
     container_name: gluetun
     restart: unless-stopped
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
-    cap_add: [NET_ADMIN]
+    cap_add: [NET_ADMIN, DAC_OVERRIDE, CHOWN]  # tun/iptables + write its PUID-1000-owned state files
     devices:
       - /dev/net/tun:/dev/net/tun
     environment:
-      VPN_SERVICE_PROVIDER: nordvpn
-      VPN_TYPE: wireguard
-      WIREGUARD_PRIVATE_KEY: ${NORD_WG_KEY}
-      SERVER_COUNTRIES: ${NORD_COUNTRIES:-Netherlands}
       TZ: ${TZ}
-      # Open qBittorrent's WebUI port through the kill-switch firewall so Caddy
-      # and Radarr/Sonarr (app_net) can reach it. If cross-subnet access fails,
-      # also set FIREWALL_OUTBOUND_SUBNETS to the app_net/media_net CIDRs.
-      FIREWALL_INPUT_PORTS: "8080"
+      VPN_SERVICE_PROVIDER: ${VPN_PROVIDER:-nordvpn}
+      VPN_TYPE: wireguard
+      WIREGUARD_PRIVATE_KEY: ${VPN_WG_KEY:?set VPN_WG_KEY in stacks/red-coast/.env}
+      SERVER_COUNTRIES: ${VPN_COUNTRIES:-Netherlands}
+      SERVER_CATEGORIES: ${VPN_SERVER_CATEGORIES:-}  # NordVPN: P2P
+      PORT_FORWARD_ONLY: ${VPN_PORT_FORWARD_ONLY:-}  # ProtonVPN: on
+      # Port forwarding (ProtonVPN/PIA/...; NordVPN has none). The hook pushes
+      # the forwarded port into qBittorrent and binds it to the tunnel iface.
+      VPN_PORT_FORWARDING: ${VPN_PORT_FORWARDING:-off}
+      VPN_PORT_FORWARDING_UP_COMMAND: /bin/sh /gluetun-hooks/qbit-port.sh {{PORT}} {{VPN_INTERFACE}}
+      VPN_PORT_FORWARDING_DOWN_COMMAND: /bin/sh /gluetun-hooks/qbit-port.sh 0 {{VPN_INTERFACE}}
+      QBT_USER: ${QBT_USER:-admin}
+      QBT_PASS: ${QBT_PASS:?set QBT_PASS in stacks/red-coast/.env}
+      # HTTP proxy for Prowlarr indexer traffic (reachable only from media_net)
+      HTTPPROXY: "on"
+      # ICMP health pings need NET_RAW (dropped); use the DNS check instead
+      # (gluetun would fall back to it anyway, this just makes it explicit).
+      HEALTH_SMALL_CHECK_TYPE: dns
+      # Control server can stop the VPN / change servers: localhost only.
+      HTTP_CONTROL_SERVER_ADDRESS: "127.0.0.1:8000"
+    volumes:
+      - /mnt/data/gluetun:/gluetun  # persisted servers.json
+      - ./gluetun-hooks:/gluetun-hooks:ro
     expose:
-      - "8080"  # qBittorrent WebUI, served from this namespace
+      - "8080"  # qBittorrent WebUI (namespace member)
+      - "8191"  # FlareSolverr (namespace member)
+      - "8888"  # gluetun HTTP proxy
     networks:
-      - app_net    # Caddy + Radarr/Sonarr reach qbit via gluetun:8080
-      - media_net  # reach NordVPN servers
-    mem_limit: 64m
+      - media_net  # ONLY network — see VPN DESIGN header
+    mem_limit: 128m
     cpus: "0.5"
     pids_limit: 128
 
   # --- Torrent client (lives inside gluetun's namespace) ----------------------
   qbittorrent:
-    image: lscr.io/linuxserver/qbittorrent:5.2.2
+    <<: *vpn-member
+    image: lscr.io/linuxserver/qbittorrent:5.3.1
     container_name: qbittorrent
     restart: unless-stopped
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
     cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]  # LSIO init -> PUID 1000
-    network_mode: "service:gluetun"  # all traffic egresses through the VPN
-    depends_on:
-      gluetun:
-        condition: service_started  # kill switch protects even before tunnel up
     environment:
       PUID: "1000"
       PGID: "1000"
@@ -178,6 +219,21 @@ services:
     mem_limit: 512m
     cpus: "1.0"
     pids_limit: 256
+
+  # --- Cloudflare challenge solver for Prowlarr (inside the VPN namespace) ----
+  flaresolverr:
+    <<: *vpn-member
+    image: flaresolverr/flaresolverr:v3.5.2
+    container_name: flaresolverr
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    environment:
+      TZ: ${TZ}
+      LOG_LEVEL: info
+    mem_limit: 768m  # headless Chromium
+    cpus: "1.0"
+    pids_limit: 512
 
 networks:
   app_net:
