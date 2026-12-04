@@ -40,6 +40,7 @@ services:
       - ai_net
       - monitoring_net  # Required: bouncer plugin calls CrowdSec LAPI
       - automation_net  # Required: resolve n8n hostname for reverse_proxy
+      - media_net       # Required: qBittorrent UI lives in gluetun's namespace (gluetun is media_net-only)
     mem_limit: 64m
     cpus: "1.0"
     pids_limit: 128

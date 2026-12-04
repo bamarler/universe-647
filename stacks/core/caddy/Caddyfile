@@ -142,9 +142,11 @@ jellyfin.{$DOMAIN} {
 	reverse_proxy jellyfin:8096
 }
 
-jellyseerr.{$DOMAIN} {
+# Seerr (successor of Jellyseerr). Behind Authelia; Seerr's own login
+# (Jellyfin accounts) sits behind it.
+seerr.{$DOMAIN} {
 	import authelia
-	reverse_proxy jellyseerr:5055
+	reverse_proxy seerr:5055
 }
 
 radarr.{$DOMAIN} {
@@ -162,8 +164,9 @@ prowlarr.{$DOMAIN} {
 	reverse_proxy prowlarr:9696
 }
 
-# qBittorrent lives in gluetun's namespace — reach it via gluetun:8080.
-# Disable WebUI host-header validation in qBittorrent settings for this to work.
+# qBittorrent lives in gluetun's namespace — reach it via gluetun:8080 over
+# media_net (Caddy joins media_net for this). Host-header validation is
+# disabled in qBittorrent's settings for this to work.
 qbittorrent.{$DOMAIN} {
 	import authelia
 	reverse_proxy gluetun:8080

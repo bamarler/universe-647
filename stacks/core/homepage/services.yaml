@@ -80,6 +80,49 @@
         server: socket-proxy
         container: bifrost
 
+- Media:
+    - Jellyfin:
+        icon: jellyfin.svg
+        href: https://jellyfin.{{HOMEPAGE_VAR_DOMAIN}}
+        description: Watch
+        server: socket-proxy
+        container: jellyfin
+    - Seerr:
+        icon: seerr.svg
+        href: https://seerr.{{HOMEPAGE_VAR_DOMAIN}}
+        description: Browse & request
+        server: socket-proxy
+        container: seerr
+    - Radarr:
+        icon: radarr.svg
+        href: https://radarr.{{HOMEPAGE_VAR_DOMAIN}}
+        description: Movies
+        server: socket-proxy
+        container: radarr
+    - Sonarr:
+        icon: sonarr.svg
+        href: https://sonarr.{{HOMEPAGE_VAR_DOMAIN}}
+        description: TV
+        server: socket-proxy
+        container: sonarr
+    - Prowlarr:
+        icon: prowlarr.svg
+        href: https://prowlarr.{{HOMEPAGE_VAR_DOMAIN}}
+        description: Indexers (via VPN)
+        server: socket-proxy
+        container: prowlarr
+    - qBittorrent:
+        icon: qbittorrent.svg
+        href: https://qbittorrent.{{HOMEPAGE_VAR_DOMAIN}}
+        description: Downloads (VPN namespace)
+        server: socket-proxy
+        container: qbittorrent
+    - Gluetun:
+        icon: gluetun.svg
+        description: VPN tunnel + kill switch
+        server: socket-proxy
+        container: gluetun
+
 - Automation:
     - n8n:
         icon: n8n.svg
