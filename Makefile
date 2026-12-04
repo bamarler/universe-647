@@ -360,6 +360,14 @@ endif
 		bash -c "pip install uptime-kuma-api --quiet && python /setup.py"
 	@printf "$(GREEN)✓ Monitors seeded$(NC)\n"
 
+.PHONY: setup-red-coast
+setup-red-coast: ## Wire red-coast apps together via their APIs (idempotent; re-run after the VPN is up)
+	@python3 scripts/setup-red-coast.py
+
+.PHONY: verify-red-coast
+verify-red-coast: ## Verify red-coast VPN: exit IP, DNS, live kill switch, recovery (QUICK=1 skips disruptive tests)
+	@QUICK=$(QUICK) ./scripts/verify-red-coast.sh
+
 ##@ Security
 
 .PHONY: trivy-scan

@@ -46,6 +46,14 @@ HTTP_MONITORS = [
     # monitoring_net (directly reachable without app_net)
     {"name": "AdGuard UI",   "url": "http://adguard:80"},
     {"name": "Uptime Kuma",  "url": "http://localhost:3001"},
+    # red-coast (app_net). qBittorrent/FlareSolverr live in gluetun's namespace,
+    # which is media_net-only, so they're covered by Docker Container monitors
+    # (and Radarr/Sonarr push "download client unavailable" to ntfy).
+    {"name": "Jellyfin",     "url": "http://jellyfin:8096/health"},
+    {"name": "Seerr",        "url": "http://seerr:5055/api/v1/status"},
+    {"name": "Radarr",       "url": "http://radarr:7878/ping"},
+    {"name": "Sonarr",       "url": "http://sonarr:8989/ping"},
+    {"name": "Prowlarr",     "url": "http://prowlarr:9696/ping"},
 ]
 
 # TCP monitors
@@ -70,7 +78,6 @@ DNS_MONITORS = [
 DOCKER_MONITORS = [
     # Core stack
     "caddy",
-    "tailscale",
     "postgres",
     "authelia",
     "homepage",
@@ -84,6 +91,15 @@ DOCKER_MONITORS = [
     "ntfy",
     "baikal",
     "n8n",
+    # red-coast stack
+    "jellyfin",
+    "seerr",
+    "radarr",
+    "sonarr",
+    "prowlarr",
+    "gluetun",
+    "qbittorrent",
+    "flaresolverr",
 ]
 
 # ---------------------------------------------------------------------------

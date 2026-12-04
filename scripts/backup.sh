@@ -25,7 +25,7 @@ restic -r ${LOCAL_REPO} backup \
     /mnt/data/home-assistant \
     /mnt/data/nextcloud \
     /mnt/data/jellyfin \
-    /mnt/data/jellyseerr \
+    /mnt/data/seerr \
     /mnt/data/radarr \
     /mnt/data/sonarr \
     /mnt/data/prowlarr \
@@ -41,7 +41,7 @@ restic -r ${CLOUD_REPO} backup \
     /mnt/data/home-assistant \
     /mnt/data/nextcloud \
     /mnt/data/jellyfin \
-    /mnt/data/jellyseerr \
+    /mnt/data/seerr \
     /mnt/data/radarr \
     /mnt/data/sonarr \
     /mnt/data/prowlarr \
