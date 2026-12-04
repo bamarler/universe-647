@@ -39,9 +39,6 @@ HTTP_MONITORS = [
     # Core stack (app_net)
     {"name": "Homepage",     "url": "http://homepage:3000"},
     {"name": "Ntfy",         "url": "http://ntfy:80"},
-    {"name": "Vikunja",      "url": "http://vikunja:3456"},
-    # Monica intentionally excluded: redirects to APP_URL (external https://monica.DOMAIN),
-    # not reachable from inside Docker. Docker Container monitor covers it.
     {"name": "Baikal",       "url": "http://baikal:80"},
     # n8n intentionally excluded: it's on automation_net only, not reachable
     # from uptime-kuma's networks. Docker Container monitor covers it instead.
@@ -85,11 +82,8 @@ DOCKER_MONITORS = [
     "glances",
     # Data stack
     "ntfy",
-    "monica",
-    "monica-db",
     "baikal",
     "n8n",
-    "vikunja",
 ]
 
 # ---------------------------------------------------------------------------

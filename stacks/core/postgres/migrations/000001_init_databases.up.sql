@@ -1,6 +1,6 @@
 -- Initial migration: enable extensions on the default postgres database
 --
--- NOTE: Bootstrap databases (authelia, n8n, vikunja, open_webui) are created
+-- NOTE: Bootstrap databases (authelia, n8n) are created
 --       by init-databases.sh (Docker entrypoint, runs once on first container start).
 --       Databases added in later phases use migrations with dblink_exec, which
 --       executes CREATE DATABASE in a separate connection outside the current
