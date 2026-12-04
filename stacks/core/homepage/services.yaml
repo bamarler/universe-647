@@ -11,9 +11,7 @@
     - Tailscale:
         icon: tailscale.svg
         href: https://login.tailscale.com/admin/machines
-        description: Mesh VPN
-        server: socket-proxy
-        container: tailscale
+        description: Mesh VPN (host systemd service)
     - PostgreSQL:
         icon: postgres.svg
         description: Database
