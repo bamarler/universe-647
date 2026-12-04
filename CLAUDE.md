@@ -99,7 +99,7 @@ Read `agent-docs/` BEFORE starting any task. These are gitignored AI context doc
 | app_net | yes | Caddy ↔ app backends (Baïkal, Ntfy, Homepage, Nextcloud, Sophon, Tomoko, red-coast UIs) |
 | ai_net | no | LLM stack — Sophon, Bifrost, dormant Ollama (needs outbound for Gemini/Anthropic APIs) |
 | automation_net | no | n8n (needs outbound for Gmail, Calendar, Canvas APIs) |
-| media_net | no | red-coast outbound (torrent trackers + TMDb metadata) |
+| media_net | no | red-coast outbound (trackers + TMDb). gluetun's ONLY network — gluetun accepts ingress from every attached subnet, so keeping it off app_net stops internal containers using its proxy/FlareSolverr to reach the internet. Caddy joins it for the qBittorrent UI |
 | authelia_redis_net | yes | Authelia ↔ Redis session store |
 | monitoring_net | no | Uptime Kuma, Glances, AdGuard, CrowdSec, NUT, Docker Socket Proxy |
 | iot_net | yes | MQTT + Zigbee — defined for the planned `smarthome` stack (not yet deployed) |
@@ -119,7 +119,7 @@ The `storage` stack defines one more internal sidecar, `nextcloud_redis_net` (Ne
 ## Security-Critical Version Pins
 
 - **n8n**: pin to v1.121.0+ (CVE-2026-21858, CVSS 10.0 — unauthenticated RCE)
-- **gluetun** (red-coast VPN): pin by image digest — it ships no semver releases, only `latest`/PR tags
+- **gluetun** (red-coast VPN): pin by semver tag **and** digest (`qmcgaw/gluetun:v3.41.3@sha256:…`) — the image that tunnels all torrent traffic must be immutable
 - All other images: pin by exact version tag (never `:latest`)
 
 ## Workflow

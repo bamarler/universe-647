@@ -70,7 +70,7 @@ make backup
 | 5 | `storage` | 2 | Self-hosted files (Nextcloud + Redis), semantic search |
 | 6 | `voice` | *(planned)* | Server-side speech-to-text and text-to-speech — not yet deployed |
 | 7 | `smarthome` | *(planned)* | Zigbee device control, smart-home automations — not yet deployed |
-| 8 | `red-coast` | 7 | Movie/TV streaming: Jellyfin + Radarr/Sonarr/Prowlarr + qBittorrent behind a VPN |
+| 8 | `red-coast` | 8 | Movie/TV streaming: Jellyfin + Seerr + Radarr/Sonarr/Prowlarr + qBittorrent/FlareSolverr behind a Gluetun VPN kill switch |
 
 **29 containers across 6 active stacks (core, data, sophon, tomoko, storage, red-coast). `voice` + `smarthome` are scaffolded for later.** Tailscale runs as a host systemd service, not counted as a container.
 
@@ -109,7 +109,7 @@ universe-647/
 │   ├── sophon/                 # Phase 4: Sophon (Go backend), Bifrost gateway, Ollama (dormant)
 │   ├── tomoko/                 # Phase 4: Svelte PWA frontend for the second brain
 │   ├── storage/                # Phase 5: Nextcloud + Redis
-│   ├── red-coast/              # Phase 8: Jellyfin + Radarr/Sonarr/Prowlarr + qBittorrent/VPN
+│   ├── red-coast/              # Phase 8: Jellyfin + Seerr + *arr + qBittorrent/FlareSolverr behind Gluetun
 │   ├── voice/                  # Phase 6 (planned, scaffold only): Wyoming Whisper + Piper
 │   └── smarthome/              # Phase 7 (planned, scaffold only): Home Assistant, Mosquitto, Zigbee2MQTT
 ├── scripts/
